@@ -1,22 +1,23 @@
 ##
-## EPITECH PROJECT, 2024
-## B-FUN-400-LYN-4-1-wolfram-marin.lagie
+## EPITECH PROJECT, 2025
+## B-FUN-400-LYN-4-1-mypandoc-elias.pujol-hering
 ## File description:
 ## Makefile
 ##
 
-BINARY_PATH := $(shell stack path --local-install-root)
-NAME = wolfram
+NAME	= mypandoc
 
 all:
 	stack build
-	cp $(BINARY_PATH)/bin/$(NAME)-exe ./$(NAME)
+	# Utilise des guillemets pour échapper les caractères spéciaux dans les chemins
+	cp "$$(stack path --local-install-root)/bin/mypandoc-exe" ./$(NAME)
 
 clean:
 	stack clean
 
 fclean: clean
 	rm -f $(NAME)
-	rm -rf .stack-work
 
 re: fclean all
+
+.PHONY: all clean fclean re

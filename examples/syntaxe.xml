@@ -1,0 +1,26 @@
+<document>
+    <header title="Syntaxe XML" author="Fornes Leo" date="2024-01-01"></header>
+    <body>
+        <paragraph>This document is a simple example of the XML syntax.</paragraph>
+        <paragraph>Every syntax element is displayed in this document.</paragraph>
+        <section title="header 1">
+            <paragraph>This is a basic paragraph with text.</paragraph>
+            <paragraph>This is a paragraph with bold, italic, and code text.</paragraph>
+            <section title="header 2">
+                <codeblock>This is a code block.</codeblock>
+                <list>
+                    <item>list item 1</item>
+                    <item>list item 2</item>
+                    <item>list item 3</item>
+                </list>
+                <paragraph>This is a paragraph with a link.</paragraph>
+                <paragraph>This is a paragraph with an image (Text to replace image).</paragraph>
+                <section title="header 4">
+                    <paragraph>Every syntax element can be used separately or combined.</paragraph>
+                    <paragraph>Think about the different possible combinations.</paragraph>
+                    <paragraph>All combined syntax elements aren't displayed in this document.</paragraph>
+                </section>
+            </section>
+        </section>
+    </body>
+</document>

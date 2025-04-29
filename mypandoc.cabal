@@ -25,7 +25,16 @@ source-repository head
 
 library
   exposed-modules:
-      Lib
+      Document
+      FormatDetector
+      Formatter
+      Parser
+      Parser.Basic
+      Parser.Helpers
+      Parser.JSON
+      Parser.Markdown
+      Parser.Types
+      Parser.XML
   other-modules:
       Paths_mypandoc
   autogen-modules:
@@ -35,6 +44,9 @@ library
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
   build-depends:
       base >=4.7 && <5
+    , bytestring
+    , filepath
+    , optparse-applicative
   default-language: Haskell2010
 
 executable mypandoc-exe
@@ -48,7 +60,10 @@ executable mypandoc-exe
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       base >=4.7 && <5
+    , bytestring
+    , filepath
     , mypandoc
+    , optparse-applicative
   default-language: Haskell2010
 
 test-suite mypandoc-test
@@ -63,5 +78,8 @@ test-suite mypandoc-test
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       base >=4.7 && <5
+    , bytestring
+    , filepath
     , mypandoc
+    , optparse-applicative
   default-language: Haskell2010
