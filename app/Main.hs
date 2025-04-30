@@ -24,54 +24,72 @@ data Options = Options
 
 parseArgs :: [String] -> IO Options
 parseArgs args = do
-    let parseOption [] options = return options
-        parseOption ("-i":file:rest) options = parseOption rest (options { inputFile = file })
-        parseOption ("--input":file:rest) options = parseOption rest (options { inputFile = file })
-        parseOption ("-f":format:rest) options = parseOption rest (options { outputFormat = format })
-        parseOption ("--format":format:rest) options = parseOption rest (options { outputFormat = format })
-        parseOption ("-o":file:rest) options = parseOption rest (options { outputFile = Just file })
-        parseOption ("--output":file:rest) options = parseOption rest (options { outputFile = Just file })
-        parseOption ("-e":format:rest) options = parseOption rest (options { inputFormat = Just format })
-        parseOption ("--extension":format:rest) options = parseOption rest (options { inputFormat = Just format })
-        parseOption ("-h":_) _ = showHelp >> exitWith ExitSuccess
-        parseOption ("--help":_) _ = showHelp >> exitWith ExitSuccess
-        parseOption (unknown:_) _ = do
-            hPutStrLn stderr $ "Unknown option: " ++ unknown
-            showHelp
-            exitWith (ExitFailure 84)
-    
-    options <- parseOption args (Options "" "" Nothing Nothing)
-    
-    -- Validate required options
-    when (null (inputFile options)) $ do
-        hPutStrLn stderr "Missing required option: --input/-i"
-        showHelp
-        exitWith (ExitFailure 84)
-    
-    when (null (outputFormat options)) $ do
-        hPutStrLn stderr "Missing required option: --format/-f"
-        showHelp
-        exitWith (ExitFailure 84)
-    
+    options <- parseCommandLineOptions args (Options "" "" Nothing Nothing)
+    checkRequiredOptions options
     return options
+
+parseCommandLineOptions :: [String] -> Options -> IO Options
+parseCommandLineOptions [] options = return options
+parseCommandLineOptions ("-i":file:rest) options = 
+    parseCommandLineOptions rest (options { inputFile = file })
+parseCommandLineOptions ("--input":file:rest) options = 
+    parseCommandLineOptions rest (options { inputFile = file })
+parseCommandLineOptions ("-f":format:rest) options = 
+    parseCommandLineOptions rest (options { outputFormat = format })
+parseCommandLineOptions ("--format":format:rest) options = 
+    parseCommandLineOptions rest (options { outputFormat = format })
+parseCommandLineOptions ("-o":file:rest) options = 
+    parseCommandLineOptions rest (options { outputFile = Just file })
+parseCommandLineOptions ("--output":file:rest) options = 
+    parseCommandLineOptions rest (options { outputFile = Just file })
+parseCommandLineOptions ("-e":format:rest) options = 
+    parseCommandLineOptions rest (options { inputFormat = Just format })
+parseCommandLineOptions ("--extension":format:rest) options = 
+    parseCommandLineOptions rest (options { inputFormat = Just format })
+parseCommandLineOptions ("-h":_) _ = showHelp >> exitWith ExitSuccess
+parseCommandLineOptions ("--help":_) _ = showHelp >> exitWith ExitSuccess
+parseCommandLineOptions (unknown:_) _ = handleUnknownOption unknown
+
+handleUnknownOption :: String -> IO Options
+handleUnknownOption unknown =
+    hPutStrLn stderr ("Unknown option: " ++ unknown) >>
+    showHelp >>
+    exitWith (ExitFailure 84)
+
+checkRequiredOptions :: Options -> IO ()
+checkRequiredOptions options = 
+    checkInputFile options >> 
+    checkOutputFormat options
+
+checkInputFile :: Options -> IO ()
+checkInputFile options =
+    when (null (inputFile options)) $
+        hPutStrLn stderr "Missing required option: --input/-i" >>
+        showHelp >>
+        exitWith (ExitFailure 84)
+
+checkOutputFormat :: Options -> IO ()
+checkOutputFormat options =
+    when (null (outputFormat options)) $
+        hPutStrLn stderr "Missing required option: --format/-f" >>
+        showHelp >>
+        exitWith (ExitFailure 84)
 
 -- Display help message
 showHelp :: IO ()
-showHelp = do
-    putStrLn "mypandoc - a simple document converter"
-    putStrLn "Usage: mypandoc [OPTIONS]"
-    putStrLn ""
-    putStrLn "Options:"
-    putStrLn "  -i, --input INFILE       Path to input file"
-    putStrLn "  -f, --format FORMAT      Output format (xml, json, markdown)"
-    putStrLn "  -o, --output OUTFILE     Path to output file (optional)"
-    putStrLn "  -e, --extension FORMAT   Input format (xml, json, markdown) (optional)"
-    putStrLn "  -h, --help               Show this help message"
+showHelp = putStrLn "mypandoc - a simple document converter" >>
+    putStrLn "Usage: mypandoc [OPTIONS]" >>
+    putStrLn "" >> putStrLn "Options:" >>
+    putStrLn "\t-i, --input INFILE\t\tPath to input file" >>
+    putStrLn "\t-f, --format FORMAT\t\tOutput format (xml, json, markdown)" >>
+    putStrLn "\t-o, --output OUTFILE\t\tPath to output file (optional)" >>
+    putStrLn ("\t-e, --extension FORMAT\t\tInput format (xml, json, " ++
+        "markdown) (optional)") >>
+    putStrLn "\t-h, --help\t\t\tShow this help message"
 
 -- Detect file format from extension without filepath dependency
 detectFileExtension :: String -> String
-detectFileExtension filename =
-    case reverse (takeWhileExt (reverse filename)) of
+detectFileExtension filename = case reverse (takeWhileExt (reverse filename)) of
         "xml" -> "xml"
         "json" -> "json"
         "md" -> "markdown"

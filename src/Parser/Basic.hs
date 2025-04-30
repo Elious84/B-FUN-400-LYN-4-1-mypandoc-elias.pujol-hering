@@ -11,12 +11,13 @@ module Parser.Basic (
   anyCharP,
   satisfy,
   whitespaceP,
-  betweenString
+  betweenString,
+  afterAttr
 ) where
 
 import Data.Char
 import Parser.Types
-import Control.Applicative (many)
+import Control.Applicative (many, (<|>))
 
 charP :: Char -> Parser Char
 charP c = Parser $ \input -> case input of
@@ -47,3 +48,12 @@ betweenString start (endChar:restEnd) = do
   content <- many (satisfy (/= endChar))
   _ <- stringP (endChar:restEnd)
   return content
+
+afterAttr :: [String] -> Parser String
+afterAttr [] = pure ""
+afterAttr prefixes = findAnywhere <|> (anyCharP *> afterAttr prefixes)
+  where
+    findAnywhere = do
+      _ <- foldl (\acc p -> acc *> whitespaceP *> stringP p *> whitespaceP)
+        (pure "") prefixes
+      many (satisfy (/= '\n'))

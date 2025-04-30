@@ -19,6 +19,7 @@ This is a paragraph with **bold**, *italic* and `code` text.
 ```
 This is a code block.
 ```
+
 - list item 1
 - list item 2
 - list item 3
@@ -33,4 +34,3 @@ Every syntax element can be use separately or combined.
 Think about the different possible combinations.
 
 All combined syntax elements aren't displayed in this document.
-

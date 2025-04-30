@@ -31,7 +31,9 @@ library
       Parser
       Parser.Basic
       Parser.Helpers
-      Parser.JSON
+      Parser.JSON.BodyParser
+      Parser.JSON.HeaderParser
+      Parser.JSON.JSON
       Parser.Markdown
       Parser.Types
       Parser.XML
