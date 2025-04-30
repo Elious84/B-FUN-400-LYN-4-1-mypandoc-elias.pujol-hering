@@ -5,7 +5,10 @@
 -- Helpers
 -}
 
-module Parser.Helpers where
+module Parser.Helpers (
+    sepBy,
+    parseUntil
+) where
 
 import Parser.Types
 import Parser.Basic
@@ -15,4 +18,4 @@ sepBy :: Parser a -> Parser sep -> Parser [a]
 sepBy p sep = ((:) <$> p <*> many (sep *> p)) <|> pure []
 
 parseUntil :: (Char -> Bool) -> Parser String
-parseUntil pred = many (satisfy (not . pred))
+parseUntil predicate = many (satisfy (not . predicate))

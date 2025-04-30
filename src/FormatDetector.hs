@@ -4,7 +4,12 @@
 -- File description:
 -- FormatDetector
 -}
-module FormatDetector where
+module FormatDetector
+  ( detectFormat
+  , isXML
+  , isJSON
+  , isMarkdown
+  ) where
 
 import Data.Char (toLower)
 import Data.List (isPrefixOf, isInfixOf)
@@ -21,8 +26,8 @@ detectFormat ext content
     where ext' = map toLower ext
 
 -- Converts ASCII codes to string for readability
-asciiToString :: [Int] -> String
-asciiToString = map toEnum
+-- asciiToString :: [Int] -> String
+-- asciiToString = map toEnum
 
 isXML :: String -> Bool
 isXML str = isPrefixOf "<" str && 

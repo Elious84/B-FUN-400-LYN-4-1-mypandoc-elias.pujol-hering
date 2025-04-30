@@ -5,7 +5,23 @@
 -- XML
 -}
 
-module Parser.XML where
+module Parser.XML (
+  parseXML,
+  documentParser,
+  headerParser,
+  bodyParser,
+  contentParser,
+  titleAttrParser,
+  optionalAuthorAttrParser,
+  authorAttrParser,
+  optionalDateAttrParser,
+  dateAttrParser,
+  paragraphParser,
+  sectionParser,
+  codeBlockParser,
+  listParser,
+  listItemParser
+) where
 
 import Parser.Types
 import Parser.Basic
@@ -16,54 +32,50 @@ import Control.Applicative (many, (<|>))
 parseXML :: String -> IO Document
 parseXML input = case runParser documentParser input of
   Just (doc, "") -> return doc
-  Just (_, rest) -> fail $ "Parser did not consume entire input. Remaining: " ++ take 50 rest
+  Just (_, rest) -> fail $ "Parser did not consume entire input. Remaining: "
+    ++ take 50 rest
   Nothing -> fail "XML parsing failed"
 
 documentParser :: Parser Document
 documentParser = do
   _ <- stringP "<document>"
-  whitespaceP
+  _ <- whitespaceP
   header <- headerParser
-  whitespaceP
+  _ <- whitespaceP
   body <- bodyParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "</document>"
   return $ Document header body
 
 headerParser :: Parser Header
 headerParser = do
-  _ <- stringP "<header"
-  whitespaceP
-  title <- titleAttrParser
-  whitespaceP
-  author <- optionalAuthorAttrParser
-  whitespaceP
-  date <- optionalDateAttrParser
-  whitespaceP
-  _ <- stringP ">"
-  whitespaceP
-  _ <- stringP "</header>"
-  return $ Header title author date
+  _ <- stringP "<header" <* whitespaceP
+  titleStr <- titleAttrParser <* whitespaceP
+  authorStr <- optionalAuthorAttrParser <* whitespaceP
+  dateStr <- optionalDateAttrParser <* whitespaceP
+  _ <- stringP ">" <* whitespaceP <* stringP "</header>"
+  return $ Header titleStr authorStr dateStr
 
 bodyParser :: Parser [Content]
 bodyParser = do
   _ <- stringP "<body>"
-  whitespaceP
+  _ <- whitespaceP
   content <- many contentParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "</body>"
   return content
 
 contentParser :: Parser Content
-contentParser = paragraphParser <|> sectionParser <|> codeBlockParser <|> listParser
+contentParser = paragraphParser <|> sectionParser <|> codeBlockParser
+  <|> listParser
 
 titleAttrParser :: Parser String
 titleAttrParser = do
   _ <- stringP "title="
   _ <- charP '"'
-  title <- parseUntil (== '"')
+  titleStr <- parseUntil (== '"')
   _ <- charP '"'
-  return title
+  return titleStr
 
 optionalAuthorAttrParser :: Parser (Maybe String)
 optionalAuthorAttrParser = (Just <$> authorAttrParser) <|> pure Nothing
@@ -72,9 +84,9 @@ authorAttrParser :: Parser String
 authorAttrParser = do
   _ <- stringP "author="
   _ <- charP '"'
-  author <- parseUntil (== '"')
+  authorStr <- parseUntil (== '"')
   _ <- charP '"'
-  return author
+  return authorStr
 
 optionalDateAttrParser :: Parser (Maybe String)
 optionalDateAttrParser = (Just <$> dateAttrParser) <|> pure Nothing
@@ -83,47 +95,33 @@ dateAttrParser :: Parser String
 dateAttrParser = do
   _ <- stringP "date="
   _ <- charP '"'
-  date <- parseUntil (== '"')
+  dateStr <- parseUntil (== '"')
   _ <- charP '"'
-  return date
+  return dateStr
 
 paragraphParser :: Parser Content
 paragraphParser = do
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "<paragraph>"
   content <- parseUntil (== '<')
   _ <- stringP "</paragraph>"
-  whitespaceP
+  _ <- whitespaceP
   return $ Paragraph content
 
 sectionParser :: Parser Content
-sectionParser = do
-  whitespaceP
-  _ <- stringP "<section"
-  whitespaceP
-  title <- optionalTitleAttrParser
-  whitespaceP
-  _ <- stringP ">"
-  content <- many contentParser
-  _ <- stringP "</section>"
-  whitespaceP
-  return $ Section title content
+sectionParser = Section
+  <$> (whitespaceP *> stringP "<section" *> whitespaceP *>
+    optionalTitleAttrParser <* whitespaceP <* stringP ">")
+  <*> (many contentParser <* stringP "</section>" <* whitespaceP)
 
 optionalTitleAttrParser :: Parser (Maybe String)
 optionalTitleAttrParser = (Just <$> titleAttrParser) <|> pure Nothing
 
 codeBlockParser :: Parser Content
-codeBlockParser = do
-  whitespaceP
-  _ <- stringP "<codeblock"
-  whitespaceP
-  lang <- optionalLangAttrParser
-  whitespaceP
-  _ <- stringP ">"
-  code <- parseUntil (== '<')
-  _ <- stringP "</codeblock>"
-  whitespaceP
-  return $ CodeBlock lang code
+codeBlockParser = CodeBlock
+  <$> (whitespaceP *> stringP "<codeblock" *> whitespaceP *> 
+       optionalLangAttrParser <* whitespaceP <* stringP ">")
+  <*> (parseUntil (== '<') <* stringP "</codeblock>" <* whitespaceP)
 
 optionalLangAttrParser :: Parser (Maybe String)
 optionalLangAttrParser = (Just <$> langAttrParser) <|> pure Nothing
@@ -138,18 +136,18 @@ langAttrParser = do
 
 listParser :: Parser Content
 listParser = do
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "<list>"
   items <- many listItemParser
   _ <- stringP "</list>"
-  whitespaceP
+  _ <- whitespaceP
   return $ List items
 
 listItemParser :: Parser Content
 listItemParser = do
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "<item>"
   content <- parseUntil (== '<')
   _ <- stringP "</item>"
-  whitespaceP
+  _ <- whitespaceP
   return $ Item content

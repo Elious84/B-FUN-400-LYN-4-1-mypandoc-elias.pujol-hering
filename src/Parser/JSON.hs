@@ -5,13 +5,26 @@
 -- JSON
 -}
 
-module Parser.JSON where
+module Parser.JSON (
+  parseJSON,
+  jsonDocumentParser,
+  jsonHeaderParser,
+  jsonBodyParser,
+  jsonContentParser,
+  jsonStringContent,
+  jsonObjectContent,
+  jsonSectionParser,
+  jsonCodeBlockParser,
+  jsonListParser,
+  jsonListItemsParser,
+  jsonListItemParser
+) where
 
 import Parser.Types
 import Parser.Basic
 import Parser.Helpers
 import Document
-import Control.Applicative (many, (<|>))
+import Control.Applicative ((<|>))
 
 parseJSON :: String -> IO Document
 parseJSON input = case runParser jsonDocumentParser input of
@@ -22,78 +35,78 @@ parseJSON input = case runParser jsonDocumentParser input of
 jsonDocumentParser :: Parser Document
 jsonDocumentParser = do
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"header\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   header <- jsonHeaderParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ','
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"body\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   body <- jsonBodyParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
   return $ Document header body
 
 jsonHeaderParser :: Parser Header
 jsonHeaderParser = do
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"title\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
-  title <- parseUntil (== '"')
+  titleStr <- parseUntil (== '"')
   _ <- charP '"'
-  whitespaceP
-  author <- optionalJsonAuthorParser
-  whitespaceP
-  date <- optionalJsonDateParser
-  whitespaceP
+  _ <- whitespaceP
+  authorStr <- optionalJsonAuthorParser
+  _ <- whitespaceP
+  dateStr <- optionalJsonDateParser
+  _ <- whitespaceP
   _ <- charP '}'
-  return $ Header title author date
+  return $ Header titleStr authorStr dateStr
 
 optionalJsonAuthorParser :: Parser (Maybe String)
 optionalJsonAuthorParser = (do
   _ <- charP ','
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"author\""
   _ <- charP '"'
-  title <- parseUntil (== '"')
+  _ <- parseUntil (== '"')
   _ <- charP '"'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
-  author <- parseUntil (== '"')
+  authorStr <- parseUntil (== '"')
   _ <- charP '"'
-  return $ Just author) <|> pure Nothing
+  return $ Just authorStr) <|> pure Nothing
 
 optionalJsonDateParser :: Parser (Maybe String)
 optionalJsonDateParser = (do
   _ <- charP ','
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"date\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
-  date <- parseUntil (== '"')
+  dateStr <- parseUntil (== '"')
   _ <- charP '"'
-  return $ Just date) <|> pure Nothing
+  return $ Just dateStr) <|> pure Nothing
 
 jsonBodyParser :: Parser [Content]
 jsonBodyParser = do
   _ <- charP '['
-  whitespaceP
+  _ <- whitespaceP
   content <- jsonContentListParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ']'
   return content
 
@@ -116,81 +129,81 @@ jsonObjectContent = jsonSectionParser <|> jsonCodeBlockParser <|> jsonListParser
 jsonSectionParser :: Parser Content
 jsonSectionParser = do
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"section\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"title\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
-  title <- parseUntil (== '"')
+  titleStr <- parseUntil (== '"')
   _ <- charP '"'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ','
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"content\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   content <- jsonBodyParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
-  return $ Section (Just title) content
+  return $ Section (Just titleStr) content
 
 jsonCodeBlockParser :: Parser Content
 jsonCodeBlockParser = do
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"codeblock\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"language\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
   lang <- parseUntil (== '"')
   _ <- charP '"'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ','
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"code\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '"'
   code <- parseUntil (== '"')
   _ <- charP '"'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
   return $ CodeBlock (Just lang) code
 
 jsonListParser :: Parser Content
 jsonListParser = do
   _ <- charP '{'
-  whitespaceP
+  _ <- whitespaceP
   _ <- stringP "\"list\""
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ':'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '['
-  whitespaceP
+  _ <- whitespaceP
   items <- jsonListItemsParser
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP ']'
-  whitespaceP
+  _ <- whitespaceP
   _ <- charP '}'
   return $ List items
 

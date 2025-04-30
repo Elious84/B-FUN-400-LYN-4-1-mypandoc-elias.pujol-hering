@@ -5,11 +5,18 @@
 -- Basic
 -}
 
-module Parser.Basic where
+module Parser.Basic (
+  charP,
+  stringP,
+  anyCharP,
+  satisfy,
+  whitespaceP,
+  betweenString
+) where
 
 import Data.Char
 import Parser.Types
-import Control.Applicative (many, (<|>))
+import Control.Applicative (many)
 
 charP :: Char -> Parser Char
 charP c = Parser $ \input -> case input of
@@ -26,9 +33,17 @@ anyCharP = Parser $ \input -> case input of
   _ -> Nothing
 
 satisfy :: (Char -> Bool) -> Parser Char
-satisfy pred = Parser $ \input -> case input of
-  (x:xs) | pred x -> Just (x, xs)
+satisfy predicate = Parser $ \input -> case input of
+  (x:xs) | predicate x -> Just (x, xs)
   _ -> Nothing
 
 whitespaceP :: Parser String
 whitespaceP = many (satisfy isSpace)
+
+betweenString :: String -> String -> Parser String
+betweenString _ [] = Parser $ \_ -> Nothing
+betweenString start (endChar:restEnd) = do
+  _ <- stringP start
+  content <- many (satisfy (/= endChar))
+  _ <- stringP (endChar:restEnd)
+  return content

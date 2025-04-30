@@ -4,7 +4,7 @@
 -- File description:
 -- Main
 -}
-module Main where
+module Main (main) where
 
 import System.Exit (exitWith, ExitCode(..))
 import System.IO (hPutStrLn, stderr)
@@ -13,9 +13,7 @@ import Control.Monad (unless, when)
 import Data.Maybe (fromMaybe)
 import Control.Exception (catch, IOException)
 import qualified Parser as MyParser
-import Document
-import FormatDetector
-import Formatter
+import Formatter (formatXML, formatJSON, formatMarkdown)
 
 data Options = Options
   { inputFile :: String
@@ -132,11 +130,11 @@ detectFormat' ext content
     | otherwise = detectFromContent content
     where
         detectFromContent c
-            | isXML c = Just "xml"
-            | isJSON c = Just "json"
-            | isMarkdown c = Just "markdown"
+            | xmlFormat c = Just "xml"
+            | jsonFormat c = Just "json"
+            | markdownFormat c = Just "markdown"
             | otherwise = Nothing
         -- Simple heuristics to detect format from content
-        isXML c = take 5 (dropWhile (`elem` " \t\n\r") c) == "<?xml" || take 1 (dropWhile (`elem` " \t\n\r") c) == "<"
-        isJSON c = take 1 (dropWhile (`elem` " \t\n\r") c) == "{" || take 1 (dropWhile (`elem` " \t\n\r") c) == "["
-        isMarkdown c = any (\p -> take (length p) c == p) ["#", "- ", "* ", "1. "]
+        xmlFormat c = take 5 (dropWhile (`elem` " \t\n\r") c) == "<?xml" || take 1 (dropWhile (`elem` " \t\n\r") c) == "<"
+        jsonFormat c = take 1 (dropWhile (`elem` " \t\n\r") c) == "{" || take 1 (dropWhile (`elem` " \t\n\r") c) == "["
+        markdownFormat c = any (\p -> take (length p) c == p) ["#", "- ", "* ", "1. "]

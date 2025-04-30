@@ -5,7 +5,11 @@
 -- Document
 -}
 
-module Document where
+module Document (
+  Document(..),
+  Header(..),
+  Content(..)
+) where
 
 data Document = Document
   { docHeader :: Header

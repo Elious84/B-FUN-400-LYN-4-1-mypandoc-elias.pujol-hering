@@ -5,8 +5,10 @@
 -- Types
 -}
 
-module Parser.Types where
-import Control.Applicative (Alternative(..), many, (<|>))
+module Parser.Types (
+  Parser(..)
+) where
+import Control.Applicative (Alternative(..), (<|>))
 
 newtype Parser a = Parser { runParser :: String -> Maybe (a, String) }
 

@@ -5,7 +5,18 @@
 -- Markdown
 -}
 
-module Parser.Markdown where
+module Parser.Markdown (
+  parseMarkdown,
+  markdownDocumentParser,
+  markdownHeaderParser,
+  markdownBodyParser,
+  markdownContentParser,
+  markdownParagraphParser,
+  markdownHeadingParser,
+  markdownCodeBlockParser,
+  markdownListParser,
+  markdownListItemParser
+) where
 
 import Parser.Types
 import Parser.Basic
@@ -28,38 +39,38 @@ markdownDocumentParser = do
 markdownHeaderParser :: Parser Header
 markdownHeaderParser = do
   _ <- stringP "---"
-  whitespaceP
-  title <- markdownTitleParser
-  whitespaceP
-  author <- optionalMarkdownAuthorParser
-  whitespaceP
-  date <- optionalMarkdownDateParser
-  whitespaceP
+  _ <- whitespaceP
+  titleStr <- markdownTitleParser
+  _ <- whitespaceP
+  authorStr <- optionalMarkdownAuthorParser
+  _ <- whitespaceP
+  dateStr <- optionalMarkdownDateParser
+  _ <- whitespaceP
   _ <- stringP "---"
-  whitespaceP
-  return $ Header title author date
+  _ <- whitespaceP
+  return $ Header titleStr authorStr dateStr
 
 markdownTitleParser :: Parser String
 markdownTitleParser = do
   _ <- stringP "title:"
-  whitespaceP
+  _ <- whitespaceP
   parseUntil (\c -> c == '\n' || c == '\r')
 
 optionalMarkdownAuthorParser :: Parser (Maybe String)
 optionalMarkdownAuthorParser = (do
   _ <- stringP "author:"
-  whitespaceP
-  author <- parseUntil (\c -> c == '\n' || c == '\r')
-  whitespaceP
-  return $ Just author) <|> pure Nothing
+  _ <- whitespaceP
+  authorStr <- parseUntil (\c -> c == '\n' || c == '\r')
+  _ <- whitespaceP
+  return $ Just authorStr) <|> pure Nothing
 
 optionalMarkdownDateParser :: Parser (Maybe String)
 optionalMarkdownDateParser = (do
   _ <- stringP "date:"
-  whitespaceP
-  date <- parseUntil (\c -> c == '\n' || c == '\r')
-  whitespaceP
-  return $ Just date) <|> pure Nothing
+  _ <- whitespaceP
+  dateStr <- parseUntil (\c -> c == '\n' || c == '\r')
+  _ <- whitespaceP
+  return $ Just dateStr) <|> pure Nothing
 
 markdownBodyParser :: Parser [Content]
 markdownBodyParser = many markdownContentParser
@@ -70,26 +81,26 @@ markdownContentParser = markdownParagraphParser <|> markdownHeadingParser <|> ma
 markdownParagraphParser :: Parser Content
 markdownParagraphParser = do
   content <- parseUntil (\c -> c == '\n' || c == '#' || c == '`' || c == '-')
-  whitespaceP
+  _ <- whitespaceP
   return $ Paragraph content
 
 markdownHeadingParser :: Parser Content
 markdownHeadingParser = do
   _ <- stringP "#"
-  whitespaceP
-  title <- parseUntil (\c -> c == '\n' || c == '\r')
-  whitespaceP
+  _ <- whitespaceP
+  titleStr <- parseUntil (\c -> c == '\n' || c == '\r')
+  _ <- whitespaceP
   content <- many markdownContentParser
-  return $ Section (Just title) content
+  return $ Section (Just titleStr) content
 
 markdownCodeBlockParser :: Parser Content
 markdownCodeBlockParser = do
   _ <- stringP "```"
   lang <- parseUntil (\c -> c == '\n' || c == '\r')
-  whitespaceP
+  _ <- whitespaceP
   code <- parseUntil (== '`')
   _ <- stringP "```"
-  whitespaceP
+  _ <- whitespaceP
   return $ CodeBlock (if null lang then Nothing else Just lang) code
 
 markdownListParser :: Parser Content
@@ -101,5 +112,5 @@ markdownListItemParser :: Parser Content
 markdownListItemParser = do
   _ <- stringP "- "
   content <- parseUntil (\c -> c == '\n' || c == '\r')
-  whitespaceP
+  _ <- whitespaceP
   return $ Item content

@@ -5,7 +5,11 @@
 -- Formatter
 -}
 
-module Formatter where
+module Formatter (
+  formatXML,
+  formatJSON,
+  formatMarkdown
+) where
 
 import Document
 import Data.Maybe (fromMaybe)
@@ -20,18 +24,18 @@ formatXML (Document header body) =
   "</document>"
 
 formatXMLHeader :: Header -> String
-formatXMLHeader (Header title author date) =
-  "  <header title=\"" ++ title ++ "\"" ++
-  maybe "" (\a -> " author=\"" ++ a ++ "\"") author ++
-  maybe "" (\d -> " date=\"" ++ d ++ "\"") date ++
+formatXMLHeader (Header titleVal authorVal dateVal) =
+  "  <header title=\"" ++ titleVal ++ "\"" ++
+  maybe "" (\a -> " author=\"" ++ a ++ "\"") authorVal ++
+  maybe "" (\d -> " date=\"" ++ d ++ "\"") dateVal ++
   "></header>\n"
 
 formatXMLContent :: Content -> String
 formatXMLContent (Paragraph text) =
   "    <paragraph>" ++ text ++ "</paragraph>\n"
-formatXMLContent (Section title contents) =
+formatXMLContent (Section titleVal contents) =
   "    <section" ++
-  maybe "" (\t -> " title=\"" ++ t ++ "\"") title ++
+  maybe "" (\t -> " title=\"" ++ t ++ "\"") titleVal ++
   ">\n" ++
   concatMap (indent 6 . formatXMLContent) contents ++
   "    </section>\n"
@@ -60,11 +64,11 @@ formatJSON (Document header body) =
   "}"
 
 formatJSONHeader :: Header -> String
-formatJSONHeader (Header title author date) =
+formatJSONHeader (Header titleVal authorVal dateVal) =
   "{\n" ++
-  "    \"title\": \"" ++ title ++ "\"" ++
-  maybe "" (\a -> ",\n    \"author\": \"" ++ a ++ "\"") author ++
-  maybe "" (\d -> ",\n    \"date\": \"" ++ d ++ "\"") date ++
+  "    \"title\": \"" ++ titleVal ++ "\"" ++
+  maybe "" (\a -> ",\n    \"author\": \"" ++ a ++ "\"") authorVal ++
+  maybe "" (\d -> ",\n    \"date\": \"" ++ d ++ "\"") dateVal ++
   "\n  }"
 
 formatJSONBody :: [Content] -> String
@@ -76,10 +80,10 @@ formatJSONBody contents =
 formatJSONContent :: Content -> String
 formatJSONContent (Paragraph text) =
   "\"" ++ text ++ "\""
-formatJSONContent (Section title contents) =
+formatJSONContent (Section titleVal contents) =
   "{\n" ++
   "  \"section\": {\n" ++
-  "    \"title\": \"" ++ fromMaybe "" title ++ "\",\n" ++
+  "    \"title\": \"" ++ fromMaybe "" titleVal ++ "\",\n" ++
   "    \"content\": " ++ formatJSONBody contents ++ "\n" ++
   "  }\n" ++
   "}"
@@ -113,16 +117,16 @@ formatMarkdown (Document header body) =
   concatMap formatMarkdownContent body
 
 formatMarkdownHeader :: Header -> String
-formatMarkdownHeader (Header title author date) =
-  "title: " ++ title ++ "\n" ++
-  maybe "" (\a -> "author: " ++ a ++ "\n") author ++
-  maybe "" (\d -> "date: " ++ d ++ "\n") date
+formatMarkdownHeader (Header titleVal authorVal dateVal) =
+  "title: " ++ titleVal ++ "\n" ++
+  maybe "" (\a -> "author: " ++ a ++ "\n") authorVal ++
+  maybe "" (\d -> "date: " ++ d ++ "\n") dateVal
 
 formatMarkdownContent :: Content -> String
 formatMarkdownContent (Paragraph text) =
   text ++ "\n\n"
-formatMarkdownContent (Section title contents) =
-  "# " ++ fromMaybe "" title ++ "\n\n" ++
+formatMarkdownContent (Section titleVal contents) =
+  "# " ++ fromMaybe "" titleVal ++ "\n\n" ++
   concatMap formatMarkdownContent contents
 formatMarkdownContent (CodeBlock lang code) =
   "```" ++ fromMaybe "" lang ++ "\n" ++
