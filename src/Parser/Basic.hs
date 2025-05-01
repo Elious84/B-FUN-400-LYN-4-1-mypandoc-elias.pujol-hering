@@ -39,7 +39,8 @@ satisfy predicate = Parser $ \input -> case input of
   _ -> Nothing
 
 whitespaceP :: Parser String
-whitespaceP = many (satisfy isSpace)
+whitespaceP = many (satisfy isWhitespace)
+  where isWhitespace c = c == ' ' || c == '\n' || c == '\t' || c == '\r'
 
 betweenString :: String -> String -> Parser String
 betweenString _ [] = Parser $ \_ -> Nothing
@@ -51,9 +52,91 @@ betweenString start (endChar:restEnd) = do
 
 afterAttr :: [String] -> Parser String
 afterAttr [] = pure ""
-afterAttr prefixes = findAnywhere <|> (anyCharP *> afterAttr prefixes)
+afterAttr prefixes = findPrefixes prefixes >> extractValue
+
+findPrefixes :: [String] -> Parser ()
+findPrefixes [] = return ()
+findPrefixes prefixes = skipUntil prefixes <|> (anyCharP >>
+  findPrefixes prefixes)
   where
-    findAnywhere = do
-      _ <- foldl (\acc p -> acc *> whitespaceP *> stringP p *> whitespaceP)
-        (pure "") prefixes
-      many (satisfy (/= '\n'))
+    skipUntil [] = return ()
+    skipUntil (p:ps) = whitespaceP *> stringP p *> whitespaceP *> skipUntil ps
+
+extractValue :: Parser String
+extractValue = whitespaceP *> (separatorValue <|> detectFormat <|> lineContent)
+
+detectFormat :: Parser String
+detectFormat = do
+  nextChar <- peekAhead
+  case nextChar of
+    Just '=' -> processEquals
+    Just ':' -> processColon
+    Just '"' -> quotedString
+    Just '{' -> processObject
+    Just '[' -> processArray
+    Just '<' -> processTag
+    _        -> lineContent
+
+processEquals :: Parser String
+processEquals = charP '=' *> whitespaceP *> parseAfterSeparator
+
+processColon :: Parser String
+processColon = charP ':' *> whitespaceP *> parseAfterSeparator
+
+parseAfterSeparator :: Parser String
+parseAfterSeparator = quotedString <|> lineContent <|> simpleValue
+
+quotedString :: Parser String
+quotedString = charP '"' *> many (satisfy (/= '"')) <* charP '"'
+
+processObject :: Parser String
+processObject = charP '{' *> balancedContent '{' '}'
+
+processArray :: Parser String
+processArray = charP '[' *> balancedContent '[' ']'
+
+processTag :: Parser String
+processTag = do
+  _ <- charP '<'
+  tagName <- many (satisfy (/= '>'))
+  _ <- charP '>'
+  content <- many (satisfy (/= '<'))
+  _ <- stringP ("</" ++ takeWhile (/= ' ') tagName ++ ">")
+  return content
+
+simpleValue :: Parser String
+simpleValue = many (satisfy isSimpleChar)
+  where isSimpleChar c = not (isSpace c) && c /= '>' && c /= '/' && c /= ','
+                        && c /= '\n'
+
+lineContent :: Parser String
+lineContent = many (satisfy (/= '\n'))
+
+separatorValue :: Parser String
+separatorValue = do
+  _ <- optional (charP '"')
+  _ <- whitespaceP *> charP ':' *> whitespaceP
+  quotedString <|> lineContent <|> simpleValue
+
+optional :: Parser a -> Parser (Maybe a)
+optional p = Parser $ \input -> case runParser p input of
+  Just (x, rest) -> Just (Just x, rest)
+  Nothing -> Just (Nothing, input)
+
+peekAhead :: Parser (Maybe Char)
+peekAhead = Parser $ \input -> case input of
+  (x:_) -> Just (Just x, input)
+  []    -> Just (Nothing, input)
+
+balancedContent :: Char -> Char -> Parser String
+balancedContent open close = Parser $ \input ->
+  let
+    go :: Int -> String -> String -> Maybe (String, String)
+    go _ _ [] = Nothing
+    go 0 acc rest = Just (reverse acc, rest)
+    go depth acc (c:cs)
+      | c == open  = go (depth + 1) (c:acc) cs
+      | c == close = go (depth - 1) (c:acc) cs
+      | otherwise  = go depth (c:acc) cs
+  in
+  go 1 [] input
