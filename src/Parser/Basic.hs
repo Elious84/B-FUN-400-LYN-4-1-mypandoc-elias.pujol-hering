@@ -63,10 +63,10 @@ findPrefixes prefixes = skipUntil prefixes <|> (anyCharP >>
     skipUntil (p:ps) = whitespaceP *> stringP p *> whitespaceP *> skipUntil ps
 
 extractValue :: Parser String
-extractValue = whitespaceP *> (separatorValue <|> detectFormat <|> lineContent)
+extractValue = whitespaceP *> (separatorValue <|> parseByFirstChar <|> lineContent)
 
-detectFormat :: Parser String
-detectFormat = do
+parseByFirstChar :: Parser String
+parseByFirstChar = do
   nextChar <- peekAhead
   case nextChar of
     Just '=' -> processEquals
