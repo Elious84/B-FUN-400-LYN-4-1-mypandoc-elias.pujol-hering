@@ -50,10 +50,14 @@ betweenString start (endChar:restEnd) = do
   _ <- stringP (endChar:restEnd)
   return content
 
+-- Parse les attributs après une chaîne de caractères
+-- Cette fonction recherche les préfixes spécifiés dans la chaîne d'entrée
+-- et extrait la valeur qui suit le dernier préfixe trouvé.
 afterAttr :: [String] -> Parser String
 afterAttr [] = pure ""
 afterAttr prefixes = findPrefixes prefixes >> extractValue
 
+-- Recherche les préfixes dans la chaîne d'entrée
 findPrefixes :: [String] -> Parser ()
 findPrefixes [] = return ()
 findPrefixes prefixes = skipUntil prefixes <|> (anyCharP >>
@@ -62,9 +66,11 @@ findPrefixes prefixes = skipUntil prefixes <|> (anyCharP >>
     skipUntil [] = return ()
     skipUntil (p:ps) = whitespaceP *> stringP p *> whitespaceP *> skipUntil ps
 
+-- Extrait la valeur après le dernier préfixe trouvé
 extractValue :: Parser String
 extractValue = whitespaceP *> (separatorValue <|> parseByFirstChar <|> lineContent)
 
+-- Parse les valeurs après un séparateur
 parseByFirstChar :: Parser String
 parseByFirstChar = do
   nextChar <- peekAhead
@@ -77,24 +83,31 @@ parseByFirstChar = do
     Just '<' -> processTag
     _        -> lineContent
 
+-- Fonction pour traiter les séparateurs '=' et ':'
 processEquals :: Parser String
 processEquals = charP '=' *> whitespaceP *> parseAfterSeparator
 
+-- Fonction pour traiter les séparateurs ':' et ':'
 processColon :: Parser String
 processColon = charP ':' *> whitespaceP *> parseAfterSeparator
 
+-- Fonction pour traiter les valeurs après un séparateur
 parseAfterSeparator :: Parser String
 parseAfterSeparator = quotedString <|> lineContent <|> simpleValue
 
+-- Fonction pour traiter les chaînes de caractères entre guillemets
 quotedString :: Parser String
 quotedString = charP '"' *> many (satisfy (/= '"')) <* charP '"'
 
+-- Fonction pour traiter les objets JSON
 processObject :: Parser String
 processObject = charP '{' *> balancedContent '{' '}'
 
+-- Fonction pour traiter les tableaux JSON
 processArray :: Parser String
 processArray = charP '[' *> balancedContent '[' ']'
 
+-- Fonction pour traiter les balises HTML
 processTag :: Parser String
 processTag = do
   _ <- charP '<'
@@ -104,30 +117,36 @@ processTag = do
   _ <- stringP ("</" ++ takeWhile (/= ' ') tagName ++ ">")
   return content
 
+-- Fonction pour traiter les valeurs simples
 simpleValue :: Parser String
 simpleValue = many (satisfy isSimpleChar)
   where isSimpleChar c = not (isSpace c) && c /= '>' && c /= '/' && c /= ','
                         && c /= '\n'
 
+-- Fonction pour traiter les valeurs simples sur une ligne
 lineContent :: Parser String
 lineContent = many (satisfy (/= '\n'))
 
+-- Fonction pour traiter les valeurs séparées par des virgules
 separatorValue :: Parser String
 separatorValue = do
   _ <- optional (charP '"')
   _ <- whitespaceP *> charP ':' *> whitespaceP
   quotedString <|> lineContent <|> simpleValue
 
+-- Fonction pour traiter les valeurs séparées par des virgules
 optional :: Parser a -> Parser (Maybe a)
 optional p = Parser $ \input -> case runParser p input of
   Just (x, rest) -> Just (Just x, rest)
   Nothing -> Just (Nothing, input)
 
+-- Fonction pour traiter les valeurs séparées par des virgules
 peekAhead :: Parser (Maybe Char)
 peekAhead = Parser $ \input -> case input of
   (x:_) -> Just (Just x, input)
   []    -> Just (Nothing, input)
 
+-- Fonction pour traiter les valeurs entre accolades
 balancedContent :: Char -> Char -> Parser String
 balancedContent open close = Parser $ \input ->
   let

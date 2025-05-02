@@ -28,4 +28,7 @@ data Content
   | CodeBlock (Maybe String) String
   | List [Content]
   | Item String
+  | Bold String
+  | Italic String
+  | InlineCode String
   deriving (Show, Eq)

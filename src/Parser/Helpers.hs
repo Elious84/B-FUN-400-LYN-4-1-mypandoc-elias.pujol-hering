@@ -14,8 +14,10 @@ import Parser.Types
 import Parser.Basic
 import Control.Applicative (many, (<|>))
 
+-- Parse une liste d'éléments séparés par un séparateur
 sepBy :: Parser a -> Parser sep -> Parser [a]
 sepBy p sep = ((:) <$> p <*> many (sep *> p)) <|> pure []
 
+-- Parse une chaîne de caractères jusqu'à ce qu'un prédicat soit satisfait
 parseUntil :: (Char -> Bool) -> Parser String
 parseUntil predicate = many (satisfy (not . predicate))
