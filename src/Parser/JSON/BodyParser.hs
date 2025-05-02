@@ -19,7 +19,26 @@ module Parser.JSON.BodyParser (
 ) where
 
 import Parser.Types
-bold pour le contenu JSON
+import Parser.Basic
+import Parser.Helpers
+import Parser.JSON.HeaderParser
+import Document
+import Control.Applicative ((<|>))
+
+-- Parser pour le corps du document JSON
+jsonBodyParser :: Parser [Content]
+jsonBodyParser = do
+  _ <- afterAttr ["["]
+  content <- jsonContentListParser
+  _ <- afterAttr ["]"]
+  return content
+
+-- Parser pour une liste d'éléments de contenu
+jsonContentListParser :: Parser [Content]
+jsonContentListParser = jsonContentParser `sepBy`
+  (whitespaceP *> charP ',' <* whitespaceP)
+
+-- Parser pour le contenu JSON
 jsonContentParser :: Parser Content
 jsonContentParser = jsonArrayContent <|> jsonStringContent <|> jsonObjectContent
 
