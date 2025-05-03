@@ -21,3 +21,7 @@ fclean: clean
 re: fclean all
 
 .PHONY: all clean fclean re
+
+run-examples:
+	./mypandoc -i examples/syntaxe.md -f json -o examples/output.json
+		./mypandoc -i examples/syntaxe.md -f xml -o examples/output.xml

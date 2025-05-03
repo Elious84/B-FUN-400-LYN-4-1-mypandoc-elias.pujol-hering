@@ -1,7 +1,7 @@
 ---
-title: Syntaxe MARKDOWN
-author: Fornes Leo
-date: 2024-01-01
+title: My Document
+author: John Doe
+date: 2025-05-03
 ---
 
 This document is a simple example of the MARKDOWN syntax.
@@ -19,7 +19,6 @@ This is a paragraph with **bold**, *italic* and `code` text.
 ```
 This is a code block.
 ```
-
 - list item 1
 - list item 2
 - list item 3
@@ -34,3 +33,4 @@ Every syntax element can be use separately or combined.
 Think about the different possible combinations.
 
 All combined syntax elements aren't displayed in this document.
+
