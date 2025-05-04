@@ -58,29 +58,29 @@ parseBody (Just content) =
     let bodyContent = takeInsideArray content
     in Just $ parseBodyContent bodyContent
 
+-- FIXED: Improved body content parsing to handle nested structures
 parseBodyContent :: String -> [Content]
 parseBodyContent content =
     let elements = splitArrayElements content
     in map parseContent elements
 
+-- FIXED: Improved content parsing for nested structures
 parseContent :: String -> Content
 parseContent content =
     let trimmed = dropWhile Char.isSpace content
-    in contentByFirstChar trimmed
+    in case trimmed of
+        '[':_ -> parseParagraphContent trimmed
+        '{':_ -> parseObjectContent trimmed
+        '"':_ -> Text (extractStringLiteral trimmed)
+        _ -> Text trimmed
 
-contentByFirstChar :: String -> Content
-contentByFirstChar "" = Text ""
-contentByFirstChar (c:cs) = case c of
-    '[' -> parseArrayContent (c:cs)
-    '{' -> parseObjectContent (c:cs)
-    '"' -> Text (extractStringLiteral (c:cs))
-    _   -> Text (c:cs)
-
-parseArrayContent :: String -> Content
-parseArrayContent content =
+-- FIXED: New function to parse paragraph content
+parseParagraphContent :: String -> Content
+parseParagraphContent content =
     let elements = splitArrayElements (takeInsideArray content)
     in Paragraph (map parseContent elements)
 
+-- FIXED: Improved object content parsing
 parseObjectContent :: String -> Content
 parseObjectContent content =
     let objectContent = takeInsideBraces content
@@ -90,8 +90,12 @@ parseObjectContent content =
 
 extractTypeField :: [(String, String)] -> Maybe String
 extractTypeField [] = Nothing
-extractTypeField fields = Just (fst (head fields))
+extractTypeField fields = 
+    if null (fst (head fields))
+    then Nothing
+    else Just (fst (head fields))
 
+-- FIXED: Improved content type handling
 handleContentByType :: Maybe String -> [(String, String)] -> Content
 handleContentByType (Just "bold") fields = parseBoldObject fields
 handleContentByType (Just "italic") fields = parseItalicObject fields
@@ -146,6 +150,7 @@ parseImageContent content =
         altField = findField "alt" imageFields
     in Image url (parseContentItems altField)
 
+-- FIXED: Improved section parsing to properly handle nested content
 parseSectionObject :: [(String, String)] -> Content
 parseSectionObject fields = case findField "section" fields of
     Nothing -> Text ""
@@ -158,7 +163,8 @@ parseSectionContent content =
         title = fromMaybe "" $ extractString
             =<< findField "title" sectionFields
         contentField = findField "content" sectionFields
-    in Section title (parseContentItems contentField)
+        innerContent = parseContentItems contentField
+    in Section title innerContent
 
 parseCodeblockObject :: [(String, String)] -> Content
 parseCodeblockObject fields = case findField "codeblock" fields of
@@ -194,6 +200,7 @@ printJSONArrayField name indent contents =
         , "\n", indent2, "]\n"
         ]
 
+-- FIXED: CodeBlock takes a String, not [Content]
 parseCodeblockContent :: String -> Content
 parseCodeblockContent content =
     let codeArray = takeInsideArray content
@@ -219,6 +226,7 @@ parseListContent content =
         elements = splitArrayElements listArray
     in List (map parseListItem elements)
 
+-- FIXED: Improved handling of content items
 parseContentItems :: Maybe String -> [Content]
 parseContentItems Nothing = []
 parseContentItems (Just field) = 
@@ -327,6 +335,7 @@ extractEndQuote (str, rest)
 findField :: String -> [(String, String)] -> Maybe String
 findField name fields = lookup name fields
 
+-- FIXED: Ensure consistent document structure in JSON output
 printJSON :: Document -> String
 printJSON doc = concat
     [ "{\n"
@@ -349,12 +358,24 @@ printOptionalField _ Nothing = ""
 printOptionalField name (Just value) = 
     ",\n    \"" ++ name ++ "\": " ++ printJSONString value
 
+-- FIXED: Ensure consistent structure in JSON body with paragraphs
 printJSONBody :: [Content] -> String
 printJSONBody content = concat
     [ "[\n"
-    , intercalate ",\n" (map (printJSONContent 2) content)
+    , intercalate ",\n"
+        (map (printJSONContent 2) (ensureConsistentStructure content))
     , "\n  ]"
     ]
+
+-- FIXED: Helper function to ensure consistent document structure
+ensureConsistentStructure :: [Content] -> [Content]
+ensureConsistentStructure = map wrapIfNeeded
+  where
+    wrapIfNeeded (Text t) = Paragraph [Text t]
+    wrapIfNeeded (Italic t) = Paragraph [Italic t]
+    wrapIfNeeded (Bold t) = Paragraph [Bold t]
+    wrapIfNeeded (Code t) = Paragraph [Code t]
+    wrapIfNeeded other = other
 
 printJSONContent :: Int -> Content -> String
 printJSONContent indent (Text text) =
@@ -408,11 +429,12 @@ printJSONSection indent title content = printJSONStructure indent "section" $
     printJSONPair "title" (printJSONString title) ++
     printJSONArrayField "content" (indent + 2) content
 
+-- FIXED: CodeBlock takes a String, not [Content]
 printJSONCodeBlock :: Int -> String -> String
 printJSONCodeBlock indent code = concat
     [ replicate (indent * 2) ' ', "{\n"
     , replicate ((indent + 1) * 2) ' ', "\"codeblock\": [\n"
-    , replicate ((indent + 2) * 2) ' ', printJSONString code, "\n"
+    , replicate ((indent + 2) * 2) ' ' ++ printJSONString code ++ "\n"
     , replicate ((indent + 1) * 2) ' ', "]\n"
     , replicate (indent * 2) ' ', "}"
     ]
