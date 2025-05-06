@@ -5,13 +5,14 @@
 -- JSON
 -}
 
-module MyPandoc.Format.JSON where
+module MyPandoc.Format.JSON
+    ( parseJSON
+    , printJSON
+    ) where
 
 import MyPandoc.Document.Types
 import MyPandoc.Parser.Types
-import MyPandoc.Parser.Core
-import Control.Applicative (Alternative(..))
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (fromMaybe)
 import Data.List (intercalate)
 import qualified Data.Char as Char
 
@@ -24,7 +25,7 @@ parseJSON = Parser $ \input ->
 parseJSONDocument :: String -> Maybe Document
 parseJSONDocument input =
     let trimmed = dropWhile Char.isSpace input
-    in if null trimmed || head trimmed /= '{'
+    in if null trimmed || (not (null trimmed) && trimmed !! 0 /= '{')
        then Nothing
        else parseJSONObject trimmed
 
@@ -90,10 +91,10 @@ parseObjectContent content =
 
 extractTypeField :: [(String, String)] -> Maybe String
 extractTypeField [] = Nothing
-extractTypeField fields = 
-    if null (fst (head fields))
+extractTypeField (field:_) = 
+    if null (fst field)
     then Nothing
-    else Just (fst (head fields))
+    else Just (fst field)
 
 -- FIXED: Improved content type handling
 handleContentByType :: Maybe String -> [(String, String)] -> Content
@@ -131,10 +132,10 @@ parseLinkObject fields = case findField "link" fields of
 
 parseLinkContent :: String -> Content
 parseLinkContent content =
-    let linkContent = takeInsideBraces content
-        linkFields = splitFields linkContent
-        url = fromMaybe "" $ extractString =<< findField "url" linkFields
-        contentField = findField "content" linkFields
+    let linkFields = takeInsideBraces content
+        linkAttrs = splitFields linkFields
+        url = fromMaybe "" $ extractString =<< findField "url" linkAttrs
+        contentField = findField "content" linkAttrs
     in Link url (parseContentItems contentField)
 
 parseImageObject :: [(String, String)] -> Content
@@ -158,11 +159,11 @@ parseSectionObject fields = case findField "section" fields of
 
 parseSectionContent :: String -> Content
 parseSectionContent content =
-    let sectionContent = takeInsideBraces content
-        sectionFields = splitFields sectionContent
+    let sectionFields = takeInsideBraces content
+        sectionAttrs = splitFields sectionFields
         title = fromMaybe "" $ extractString
-            =<< findField "title" sectionFields
-        contentField = findField "content" sectionFields
+            =<< findField "title" sectionAttrs
+        contentField = findField "content" sectionAttrs
         innerContent = parseContentItems contentField
     in Section title innerContent
 
@@ -192,7 +193,6 @@ printJSONPair name value =
 printJSONArrayField :: String -> Int -> [Content] -> String
 printJSONArrayField name indent contents =
     let indent2 = indentStr indent
-        indent3 = indentStr (indent + 1)
         contentStrs = map (printJSONContent (indent + 1)) contents
     in concat
         [ indent2, "\"", name, "\": [\n"
@@ -200,14 +200,15 @@ printJSONArrayField name indent contents =
         , "\n", indent2, "]\n"
         ]
 
+
 -- FIXED: CodeBlock takes a String, not [Content]
 parseCodeblockContent :: String -> Content
 parseCodeblockContent content =
     let codeArray = takeInsideArray content
         elements = splitArrayElements codeArray
-    in if null elements 
-       then CodeBlock ""
-       else CodeBlock (extractTextContent (head elements))
+    in case elements of
+        [] -> CodeBlock ""
+        (first:_) -> CodeBlock (extractTextContent first)
 
 extractTextContent :: String -> String
 extractTextContent str = 
@@ -245,21 +246,21 @@ takeInsideBraces str =
     let str' = dropWhile (\c -> c /= '{') str
     in if null str'
        then ""
-       else takeBalanced '{' '}' (tail str')
+       else takeBalanced '{' '}' (drop 1 str')
 
 takeInsideArray :: String -> String
 takeInsideArray str =
     let str' = dropWhile (\c -> c /= '[') str
     in if null str'
        then ""
-       else takeBalanced '[' ']' (tail str')
+       else takeBalanced '[' ']' (drop 1 str')
 
 takeBalanced :: Char -> Char -> String -> String
-takeBalanced open close = go 0 ""
+takeBalanced open close = go (0 :: Int) ""
   where
     go 0 acc [] = acc
     go _ acc [] = acc
-    go 0 acc (c:cs) | c == close = acc
+    go 0 acc (c:_) | c == close = acc
     go n acc (c:cs) | c == open  = go (n+1) (acc ++ [c]) cs
     go n acc (c:cs) | c == close = go (n-1) (acc ++ [c]) cs
     go n acc (c:cs) = go n (acc ++ [c]) cs
@@ -269,7 +270,7 @@ splitFields str = map parseField (splitByComma str)
   where
     parseField s =
         let (name, rest) = break (== ':') s
-            value = if null rest then "" else tail rest
+            value = if null rest then "" else drop 1 rest
         in (extractFieldName name, value)
 
 extractFieldName :: String -> String
@@ -280,14 +281,14 @@ extractFieldName s =
 extractQuotedOrPlain :: String -> String
 extractQuotedOrPlain "" = ""
 extractQuotedOrPlain s
-    | head s == '"' && last s == '"' = init (tail s)
+    | not (null s) && s !! 0 == '"' && last s == '"' = init (drop 1 s)
     | otherwise = s
 
 splitArrayElements :: String -> [String]
 splitArrayElements = splitByComma 
 
 splitByComma :: String -> [String]
-splitByComma = go 0 0 ""
+splitByComma = go (0 :: Int) (0 :: Int) ""
   where
     go _ _ acc [] = [acc]
     go 0 0 acc (c:cs) | c == ',' = acc : go 0 0 "" cs
@@ -322,14 +323,14 @@ extractString = extractStringFromTrimmed . dropWhile Char.isSpace
 extractStringFromTrimmed :: String -> Maybe String
 extractStringFromTrimmed "" = Nothing
 extractStringFromTrimmed s
-    | head s /= '"' = Nothing
+    | null s || s !! 0 /= '"' = Nothing
     | otherwise = 
-        let (str, rest) = extractEscapedString (tail s)
+        let (str, rest) = extractEscapedString (drop 1 s)
         in extractEndQuote (str, rest)
 
 extractEndQuote :: (String, String) -> Maybe String
 extractEndQuote (str, rest)
-    | null rest || head rest /= '"' = Nothing
+    | null rest || (not (null rest) && rest !! 0 /= '"') = Nothing
     | otherwise = Just str
 
 findField :: String -> [(String, String)] -> Maybe String

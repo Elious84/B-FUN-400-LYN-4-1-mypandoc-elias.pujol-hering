@@ -5,7 +5,7 @@
 -- Main
 -}
 
-module Main where
+module Main (main) where
 
 import qualified MyPandoc.CLI as CLI
 import Options.Applicative

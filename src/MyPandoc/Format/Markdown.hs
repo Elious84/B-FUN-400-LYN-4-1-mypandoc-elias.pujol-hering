@@ -5,8 +5,10 @@
 -- Markdown
 -}
 
-
-module MyPandoc.Format.Markdown where
+module MyPandoc.Format.Markdown
+    ( parseMarkdown
+    , printMarkdown
+    ) where
 
 import MyPandoc.Document.Types
 import MyPandoc.Parser.Types
@@ -14,8 +16,7 @@ import MyPandoc.Parser.Core
 import MyPandoc.Parser.Combinator 
   hiding (isPrefixOf)
 import Control.Applicative (Alternative(..))
-import Data.Maybe (catMaybes, isJust, fromMaybe)
-import Data.List (isPrefixOf, intercalate)
+import Data.List (intercalate)
 import Data.Char (isSpace)
 
 parseMarkdown :: Parser Document
@@ -31,9 +32,9 @@ parseMarkdownHeader = parseYAMLFrontmatter <|> parseEmptyHeader
 
 parseYAMLFrontmatter :: Parser Header
 parseYAMLFrontmatter = do
-    parseString "---" >> parseWhitespace
+    _ <- parseString "---" >> parseWhitespace
     fields <- parseMany parseYAMLField
-    parseWhitespace >> parseString "---" >> parseWhitespace
+    _ <- parseWhitespace >> parseString "---" >> parseWhitespace
     let title = findField "title" fields
     let author = findField "author" fields
     let date = findField "date" fields
@@ -46,7 +47,7 @@ parseYAMLField = do
     key <- parseUntil ":"
     parseChar ':' >> skipWhitespace
     value <- parseUntil "\n"
-    parseChar '\n' <|> pure '\n'
+    _ <- parseChar '\n' <|> pure '\n'
     return (key, value)
 
 findField :: String -> [(String, String)] -> Maybe String
@@ -68,17 +69,15 @@ parseMarkdownBlock = do
     skipWhitespace
     return block
 
--- FIXED: Split into smaller functions to reduce function length
 parseMarkdownHeading :: Parser Content
 parseMarkdownHeading = do
     level <- parseSome (parseChar '#')
     skipWhitespace
     title <- parseUntil "\n"
-    parseChar '\n' <|> pure '\n'
+    _ <- parseChar '\n' <|> pure '\n'
     content <- parseHeadingContent (length level)
     return $ Section title content
 
--- Extracted to a separate function to check heading level
 isHeadingOfLevel :: Int -> String -> Bool
 isHeadingOfLevel n line = 
     case dropWhile isSpace line of
@@ -86,11 +85,9 @@ isHeadingOfLevel n line =
                    in headingLevel <= n
         _ -> False
 
--- Extracts content parsing to reduce function length
 parseContentFromLines :: [String] -> String
 parseContentFromLines = unlines
 
--- FIXED: Split function to reduce length
 parseHeadingContent :: Int -> Parser [Content]
 parseHeadingContent level = Parser $ \input -> 
     let (content, rest) = break (isHeadingOfLevel level) (lines input)
@@ -101,14 +98,13 @@ parseHeadingContent level = Parser $ \input ->
             -> Just (blocks, if null rest then "" else unlines rest)
         Nothing -> Just ([], input)
 
--- FIXED: CodeBlock takes a String, not [Content]
 parseMarkdownCodeBlock :: Parser Content
 parseMarkdownCodeBlock = do
-    parseString "```" 
+    _ <- parseString "```" 
     _ <- parseUntil "\n" <|> pure ""
     _ <- parseChar '\n' <|> pure '\n'
     code <- parseUntil "```"
-    parseString "```" 
+    _ <- parseString "```" 
     _ <- parseChar '\n' <|> pure '\n'
     return $ CodeBlock code
 
@@ -154,17 +150,16 @@ getContentUntilClosing marker str =
     let (content, remainder) = break (== marker) str
     in if null remainder
        then Nothing
-       else Just (content, tail remainder)
+       else Just (content, drop 1 remainder)
 
--- FIXED: Split into helper functions to reduce line length
 extractLinkPart1 :: String -> Maybe (String, String)
 extractLinkPart1 text = getContentUntilClosing ']' text
 
 extractLinkPart2 :: String -> Maybe (String, String)
 extractLinkPart2 rest = 
-    if null rest || head rest /= '('
+    if null rest || (not (null rest) && rest !! 0 /= '(')
     then Nothing
-    else getContentUntilClosing ')' (tail rest)
+    else getContentUntilClosing ')' (drop 1 rest)
 
 extractLinkInfo :: String -> Maybe (String, String, String)
 extractLinkInfo text =
@@ -175,7 +170,6 @@ extractLinkInfo text =
                 Nothing -> Nothing
                 Just (url, remainder) -> Just (linkText, url, remainder)
 
--- FIXED: Improved formatting element handling
 parseBold :: String -> Content
 parseBold rest =
     let (content, remainder) = findEndBold rest
@@ -183,18 +177,16 @@ parseBold rest =
        then Bold (parseMarkdownInline content)
        else Text ('*':'*':rest)
 
--- FIXED: Improved italic parsing
 parseItalic :: String -> Content
 parseItalic rest =
     case getContentUntilClosing '*' rest of
-        Just (content, remainder) -> Italic (parseMarkdownInline content)
+        Just (content, _) -> Italic (parseMarkdownInline content)
         Nothing -> Text ('*':rest)
 
--- FIXED: Improved code parsing
 parseCode :: String -> Content
 parseCode rest =
     case getContentUntilClosing '`' rest of
-        Just (content, remainder) -> Code (Text content)
+        Just (content, _) -> Code (Text content)
         Nothing -> Text ('`':rest)
 
 parseLink :: String -> Content
@@ -211,12 +203,11 @@ parseImage rest =
 
 parseText :: Char -> String -> Content
 parseText c cs =
-    let (prefix, rest) = span notSpecialChar cs
+    let (prefix, _) = span notSpecialChar cs
     in Text (c:prefix)
   where 
     notSpecialChar x = x /= '*' && x /= '`' && x /= '[' && x /= '!'
 
--- FIXED: Improved inline element parsing
 parseMarkdownInline :: String -> Content
 parseMarkdownInline [] = Text ""
 parseMarkdownInline ('*':'*':rest) = parseBold rest
@@ -226,14 +217,12 @@ parseMarkdownInline ('[':rest) = parseLink rest
 parseMarkdownInline ('!':'[':rest) = parseImage rest
 parseMarkdownInline (c:cs) = parseText c cs
 
--- FIXED: Improved markdown printing to ensure proper structure and formatting
 printMarkdown :: Document -> String
 printMarkdown doc = 
     printMarkdownHeader (documentHeader doc) ++
     "\n\n" ++
     printMarkdownBody (ensureConsistentStructure (documentContent doc))
 
--- FIXED: Helper function to ensure consistent document structure
 ensureConsistentStructure :: [Content] -> [Content]
 ensureConsistentStructure = map wrapIfNeeded
   where
@@ -284,7 +273,6 @@ printCodeContent :: Content -> String
 printCodeContent content = 
     "`" ++ printMarkdownInlineContent content ++ "`"
 
--- FIXED: Split functions to reduce line length
 printLinkContent :: String -> [Content] -> String
 printLinkContent url content = 
     "[" ++ concatMap printMarkdownInlineContent content ++ 
@@ -300,7 +288,6 @@ printSectionContent title content =
     "# " ++ title ++ "\n\n" ++ 
     intercalate "\n\n" (map printMarkdownContent content)
 
--- FIXED: CodeBlock takes a String, not [Content]
 printCodeBlockContent :: String -> String
 printCodeBlockContent code = "```\n" ++ code ++ "\n```"
 
@@ -310,7 +297,6 @@ printParagraphContent = concatMap printMarkdownInlineContent
 printListContent :: [[Content]] -> String
 printListContent = intercalate "\n" . map printMarkdownListItem
 
--- FIXED: Improved content printing to handle all content types correctly
 printMarkdownContent :: Content -> String
 printMarkdownContent (Text text) = text
 printMarkdownContent (Bold content) = printBoldContent content
@@ -337,7 +323,6 @@ printInlineItalic content = "*" ++ printMarkdownInlineContent content ++ "*"
 printInlineCode :: Content -> String
 printInlineCode content = "`" ++ printMarkdownInlineContent content ++ "`"
 
--- FIXED: Split long lines
 printInlineLink :: String -> [Content] -> String
 printInlineLink url content = 
     let contentText = concatMap printMarkdownInlineContent content
@@ -348,7 +333,6 @@ printInlineImage url alt =
     let altText = concatMap printMarkdownInlineContent alt
     in "![" ++ altText ++ "](" ++ url ++ ")"
 
--- FIXED: Improved inline content printing to handle formatting correctly
 printMarkdownInlineContent :: Content -> String
 printMarkdownInlineContent (Text text) = text
 printMarkdownInlineContent (Bold content) = printInlineBold content

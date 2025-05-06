@@ -5,7 +5,19 @@
 -- Combinator
 -}
 
-module MyPandoc.Parser.Combinator where
+module MyPandoc.Parser.Combinator (
+    parseOr
+  , parseAnd
+  , parseAndWith
+  , parseMany
+  , parseSome
+  , isPrefixOf
+  , findPrefix
+  , parseUntil
+  , parseOptional
+  , skipParser
+  , parseSeparatedBy
+) where
 
 import MyPandoc.Parser.Types
 import Control.Applicative (Alternative(..))

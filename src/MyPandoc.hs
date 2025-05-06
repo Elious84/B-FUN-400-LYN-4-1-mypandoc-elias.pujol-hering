@@ -45,9 +45,3 @@ convertDocument :: String -> String -> String -> Maybe String
 convertDocument input inputFormat outputFormat = do
   (doc, _) <- parseDocument input inputFormat
   printDocument doc outputFormat
-
-detectAndConvert :: String -> String -> Maybe String
-detectAndConvert input outputFormat =
-  case detectFormat input of
-    Just inputFormat -> convertDocument input inputFormat outputFormat
-    Nothing -> Nothing

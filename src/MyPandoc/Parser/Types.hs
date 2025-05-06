@@ -5,7 +5,9 @@
 -- Types
 -}
 
-module MyPandoc.Parser.Types where
+module MyPandoc.Parser.Types (
+    Parser(..)
+) where
 
 import Control.Applicative (Alternative(..))
 

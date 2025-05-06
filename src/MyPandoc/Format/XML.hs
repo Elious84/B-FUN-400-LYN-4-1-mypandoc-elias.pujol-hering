@@ -5,13 +5,16 @@
 -- XML
 -}
 
-module MyPandoc.Format.XML where
+module MyPandoc.Format.XML 
+    ( parseXML
+    , printXML
+    ) where
 
 import MyPandoc.Document.Types
 import MyPandoc.Parser.Types
-import Control.Applicative (Alternative(..))
-import Data.Maybe (catMaybes, fromMaybe)
-import Data.List (intercalate, isPrefixOf, isInfixOf)
+import Control.Applicative ()
+import Data.Maybe (fromMaybe)
+import Data.List (isPrefixOf)
 import Data.Char (isSpace)
 
 parseXML :: Parser Document
@@ -36,17 +39,6 @@ createHeader :: String -> Maybe String -> Maybe String -> Header
 createHeader title authorContent dateContent =
     Header title authorContent dateContent
 
-createDocument :: String
-               -> Maybe String
-               -> Maybe String
-               -> Maybe [Content]
-               -> Maybe Document
-createDocument title authorContent dateContent parsedBody =
-    case parsedBody of
-        Just body -> Just $ Document header body
-            where header = createHeader title authorContent dateContent
-        Nothing   -> Nothing
-
 extractTitleAttr :: String -> String
 extractTitleAttr headerContent =
     let titleAttr = extractAttribute "title" headerContent
@@ -69,10 +61,10 @@ extractHeaderInfo headerContent =
 
 extractDocumentParts :: String -> Maybe (String, String, String)
 extractDocumentParts input = do
-    documentContent <- extractDocumentContent input
-    headerContent <- extractHeaderContent documentContent
-    bodyContent <- extractBodyContent documentContent
-    return (headerContent, bodyContent, documentContent)
+    docContent <- extractDocumentContent input
+    headerContent <- extractHeaderContent docContent
+    bodyContent <- extractBodyContent docContent
+    return (headerContent, bodyContent, docContent)
 
 processHeaderContent :: String -> (String, Maybe String, Maybe String)
 processHeaderContent headerContent =
@@ -171,9 +163,6 @@ getProcessableParts (headerContent, bodyContent, _) =
 getHeaderFromParts :: (String, String) -> String
 getHeaderFromParts (headerContent, _) = headerContent
 
-getBodyFromParts :: (String, String) -> String
-getBodyFromParts (_, bodyContent) = bodyContent
-
 parseXMLDocumentStructured :: String -> Maybe Document
 parseXMLDocumentStructured input = do
     docParts <- extractDocumentParts input
@@ -217,15 +206,15 @@ getRemainingAfterSection content =
     dropToEndTag "</section>" content
 
 processSectionContent :: String -> String -> [Content]
-processSectionContent sectionContent title =
-    parseXMLElements (dropToTag ">" sectionContent)
+processSectionContent secContent _ =
+    parseXMLElements (dropToTag ">" secContent)
 
 parseSectionElement :: String -> (Content, String)
 parseSectionElement content =
     let sectionAttrs = extractSectionAttrs content
         title = extractSectionTitle sectionAttrs
-        sectionContent = extractSectionContent content
-        innerContent = processSectionContent sectionContent title
+        secContent = extractSectionContent content
+        innerContent = processSectionContent secContent title
         remaining = getRemainingAfterSection content
     in (Section title innerContent, remaining)
 
@@ -371,7 +360,9 @@ processParagraphItem content =
     let paraContent = extractListItemContent content
         remaining = getRemainingAfterListItem content
         parsedContent = createParsedContent paraContent
-    in head parsedContent : parseXMLListItems remaining
+    in case parsedContent of
+        [] -> parseXMLListItems remaining
+        (x:_) -> x : parseXMLListItems remaining
 
 findNextParagraph :: String -> String
 findNextParagraph content =
@@ -436,8 +427,8 @@ parseLinkContent :: String -> Content
 parseLinkContent content =
     let linkAttrs = extractLinkAttrs content
         url = getLinkUrl linkAttrs
-        linkContent = extractLinkText content
-    in Link url [Text linkContent]
+        linkText = extractLinkText content
+    in Link url [Text linkText]
 
 extractImageAttrs :: String -> String
 extractImageAttrs content =
@@ -451,15 +442,15 @@ getImageUrl imageAttrs =
 
 extractImageAlt :: String -> String
 extractImageAlt content =
-    let imageAlt = extractTagContent' "<image" "</image>" content
-    in dropToTag ">" imageAlt
+    let imageAlts = extractTagContent' "<image" "</image>" content
+    in dropToTag ">" imageAlts
 
 parseImageContent :: String -> Content
 parseImageContent content =
     let imageAttrs = extractImageAttrs content
         url = getImageUrl imageAttrs
-        altContent = extractImageAlt content
-    in Image url [Text altContent]
+        altText = extractImageAlt content
+    in Image url [Text altText]
 
 createTextNode :: String -> Content
 createTextNode textContent = Text textContent
@@ -522,7 +513,7 @@ parseXMLParagraphContent content =
 findNextTag :: String -> Int
 findNextTag = go 0
   where
-    go idx [] = -1
+    go _ [] = -1
     go idx (c:cs)
         | c == '<' = idx
         | otherwise = go (idx + 1) cs
@@ -541,16 +532,16 @@ extractTagContent open close str =
 
 processBalancedStep :: String -> String -> Int -> String -> String
                     -> (Int, String, String)
-processBalancedStep open close n acc str
+processBalancedStep _ _ n acc [] = (n, acc, "")
+processBalancedStep open close n acc str@(c:cs)
     | open `isPrefixOf` str =
         (n+1, acc ++ take (length open) str, drop (length open) str)
     | close `isPrefixOf` str =
         if n == 1
         then (0, acc, "")
         else (n-1, acc ++ take (length close) str, drop (length close) str)
-    | null str = (n, acc, "")
     | otherwise =
-        (n, acc ++ [head str], tail str)
+        (n, acc ++ [c], cs)
 
 takeBalancedContent :: String -> String -> String -> String
 takeBalancedContent open close = go 1 ""
@@ -588,7 +579,7 @@ extractAttribute' attr str =
 
 dropToTag :: String -> String -> String
 dropToTag _ [] = []
-dropToTag tag str@(x:xs)
+dropToTag tag str@(_:xs)
     | tag `isPrefixOf` str = drop (length tag) str
     | otherwise = dropToTag tag xs
 
@@ -602,7 +593,7 @@ dropToEndTag tag = processStartDropToEnd tag
 
 dropUntilTag :: String -> String -> String
 dropUntilTag _ [] = []
-dropUntilTag tag str@(x:xs)
+dropUntilTag tag str@(_:xs)
     | tag `isPrefixOf` str = str
     | otherwise = dropUntilTag tag xs
 

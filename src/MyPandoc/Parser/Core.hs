@@ -5,12 +5,31 @@
 -- Core
 -}
 
-module MyPandoc.Parser.Core where
+module MyPandoc.Parser.Core (
+    parseChar
+  , parseAnyChar
+  , parseString
+  , parseWhitespace
+  , parseUInt
+  , parseInt
+  , parseEscapeSequence
+  , processStringContent
+  , parseQuotedStringContent
+  , parseQuotedString
+  , parseWord
+  , parseLine
+  , skipWhitespace
+  , parseToken
+  , isXML
+  , isJSON
+  , isMarkdown
+  , detectFormat
+) where
 
 import MyPandoc.Parser.Types
 import MyPandoc.Parser.Combinator hiding (isPrefixOf)
-import Control.Applicative (Alternative(..))
-import Data.Char (isDigit, isSpace)
+import Control.Applicative ()
+import Data.Char (isSpace)
 import Data.List (isPrefixOf)
 
 parseChar :: Char -> Parser Char
@@ -67,9 +86,9 @@ parseQuotedStringContent = Parser $ \input ->
 
 parseQuotedString :: Parser String
 parseQuotedString = do
-    parseChar '"'
+    _ <- parseChar '"'
     content <- parseQuotedStringContent
-    parseChar '"'
+    _ <- parseChar '"'
     return content
 
 parseWord :: Parser String

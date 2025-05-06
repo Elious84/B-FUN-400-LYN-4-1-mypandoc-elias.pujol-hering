@@ -5,21 +5,22 @@
 -- CLI
 -}
 
-module MyPandoc.CLI where
+module MyPandoc.CLI
+    ( Options(..)
+    , optionsParser
+    , runWithOptions
+    , displayUsage
+    ) where
 
 import Options.Applicative
-import Data.Semigroup ((<>))
-import Control.Monad (when)
-import System.IO (stderr, hPutStrLn, stdout)
+import System.IO (stderr, hPutStrLn)
 import System.Exit (exitWith, ExitCode(..))
 import qualified MyPandoc.Format.XML as XML
 import qualified MyPandoc.Format.JSON as JSON
 import qualified MyPandoc.Format.Markdown as Markdown
 import qualified MyPandoc.Document.Types as Doc
 import MyPandoc.Parser.Types (runParser)
-import System.IO (readFile, writeFile)
 import Data.Char (toLower, isSpace)
-import Data.List (isPrefixOf, isSuffixOf)
 import MyPandoc.Parser.Core (detectFormat)
 
 data Options = Options
